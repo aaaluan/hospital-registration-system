@@ -1,10 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getHealth } from '@/api/health'
 import { getStatsSummary } from '@/api/stats'
 import { useUserStore } from '@/stores/user'
-import { formatTime } from '@/utils/format'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -37,16 +35,11 @@ const stats = ref({})
 const statsLoading = ref(false)
 
 const roleIntro = computed(() => {
-  if (role.value === 'ADMIN') {
-    const pending = stats.value.pendingCount ?? 0
-    return pending > 0
-      ? `全院科室、医生、排班与挂号数据在这里汇总，当前有 ${pending} 条待确认挂号需要处理。`
-      : '全院科室、医生、排班与挂号数据在这里汇总，当前没有待确认挂号，系统运行平稳。'
+  // 管理员与医生不显示额外说明文案，仅患者保留引导
+  if (role.value === 'PATIENT') {
+    return '你可以查看自己的挂号记录，也可以直接进入在线挂号选择科室与医生。'
   }
-  if (role.value === 'DOCTOR') {
-    return '这里只展示你名下的排班与挂号单，患者数据已按账号权限隔离。'
-  }
-  return '你可以查看自己的挂号记录，也可以直接进入在线挂号选择科室与医生。'
+  return ''
 })
 
 const primaryAction = computed(() => {
@@ -99,19 +92,6 @@ const shortcuts = computed(() => {
   ]
 })
 
-/* ---------------- 后端连通性 ---------------- */
-const healthLoading = ref(false)
-const health = ref(null)
-
-async function handleCheck() {
-  healthLoading.value = true
-  try {
-    health.value = await getHealth()
-  } finally {
-    healthLoading.value = false
-  }
-}
-
 onMounted(loadStats)
 </script>
 
@@ -123,7 +103,7 @@ onMounted(loadStats)
       <div class="hero__copy">
         <p class="hero__date">{{ today }}</p>
         <h1>{{ greeting }}，{{ userStore.displayName }}</h1>
-        <p class="hero__desc">{{ roleIntro }}</p>
+        <p v-if="roleIntro" class="hero__desc">{{ roleIntro }}</p>
         <div class="hero__actions">
           <el-button type="primary" size="large" @click="router.push(primaryAction.path)">
             {{ primaryAction.label }}
@@ -221,33 +201,6 @@ onMounted(loadStats)
       </section>
     </div>
 
-    <!-- 系统状态 -->
-    <section class="panel">
-      <header class="panel__head">
-        <h2>系统状态</h2>
-        <span>后端服务连通性</span>
-      </header>
-      <div class="status">
-        <div class="status__left">
-          <span class="status__dot" :class="{ 'is-ok': !!health }" aria-hidden="true"></span>
-          <div>
-            <strong>{{ health ? '服务运行正常' : '尚未检查' }}</strong>
-            <small>{{ health ? `${health.application} · ${health.version}` : '点击右侧按钮检查后端服务是否可用' }}</small>
-          </div>
-        </div>
-        <el-button :loading="healthLoading" @click="handleCheck">检查连通性</el-button>
-      </div>
-      <div v-if="health" class="status__grid">
-        <div>
-          <span>服务状态</span>
-          <strong>{{ health.status }}</strong>
-        </div>
-        <div>
-          <span>服务端时间</span>
-          <strong>{{ formatTime(health.serverTime) }}</strong>
-        </div>
-      </div>
-    </section>
   </div>
 </template>
 
@@ -661,74 +614,6 @@ onMounted(loadStats)
   font-weight: 600;
 }
 
-/* 系统状态 */
-.status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 18px 0 4px;
-}
-
-.status__left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.status__dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  background: #c9c3b6;
-  box-shadow: 0 0 0 5px rgba(201, 195, 182, 0.18);
-}
-
-.status__dot.is-ok {
-  background: #3a8f72;
-  box-shadow: 0 0 0 5px rgba(58, 143, 114, 0.16);
-}
-
-.status__left strong {
-  display: block;
-  font-size: 13.5px;
-  font-weight: 600;
-}
-
-.status__left small {
-  display: block;
-  margin-top: 3px;
-  font-size: 11.5px;
-  color: var(--hr-muted);
-}
-
-.status__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--hr-border-lighter, #f1eee6);
-}
-
-.status__grid div {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.status__grid span {
-  font-size: 11px;
-  color: var(--hr-muted);
-}
-
-.status__grid strong {
-  font-family: var(--hr-font-num);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--hr-ink-soft);
-}
-
 /* ---------------- 动画与响应式 ---------------- */
 @keyframes rise {
   from {
@@ -786,15 +671,6 @@ onMounted(loadStats)
   }
 
   .actions {
-    grid-template-columns: 1fr;
-  }
-
-  .status {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .status__grid {
     grid-template-columns: 1fr;
   }
 }
